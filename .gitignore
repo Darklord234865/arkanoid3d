@@ -1,5 +1,6 @@
 build/
 build-*/
+out/
 arkanoid3d
 arkanoid3d.exe
 *.o
