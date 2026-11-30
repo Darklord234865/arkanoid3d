@@ -5,7 +5,10 @@
 #include <GLFW/glfw3.h>
 
 #include <cstdio>
+#include <cstdlib>
+#include <ctime>
 
+#include "game.h"
 #include "glfuncs.h"
 #include "mesh.h"
 #include "shader.h"
@@ -13,6 +16,19 @@
 
 static int fbWidth = 1280;
 static int fbHeight = 800;
+static Game game;
+
+// цвета рядов кирпичей сверху вниз
+static const vec3 ROW_COLORS[] = {
+    {0.85f, 0.20f, 0.20f},
+    {0.95f, 0.50f, 0.15f},
+    {0.95f, 0.80f, 0.20f},
+    {0.35f, 0.80f, 0.30f},
+    {0.20f, 0.70f, 0.85f},
+    {0.30f, 0.40f, 0.90f},
+    {0.60f, 0.35f, 0.85f},
+    {0.85f, 0.40f, 0.70f},
+};
 
 static void onError(int code, const char* msg)
 {
@@ -28,12 +44,28 @@ static void onResize(GLFWwindow*, int w, int h)
 
 static void onKey(GLFWwindow* window, int key, int, int action, int)
 {
-    if (key == GLFW_KEY_ESCAPE && action == GLFW_PRESS)
-        glfwSetWindowShouldClose(window, GLFW_TRUE);
+    if (action != GLFW_PRESS)
+        return;
+
+    switch (key) {
+    case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
+    case GLFW_KEY_R:      game.reset(); break;
+    }
+}
+
+static void drawObject(const Shader& sh, const Mesh& mesh, vec3 pos, vec3 size,
+                       vec3 color, float shininess, float specular = 0.5f)
+{
+    sh.set("uModel", translate(pos) * scale(size));
+    sh.set("uColor", color);
+    sh.set("uShininess", shininess);
+    sh.set("uSpecular", specular);
+    mesh.draw();
 }
 
 int main()
 {
+    std::srand((unsigned)std::time(nullptr));
     glfwSetErrorCallback(onError);
     if (!glfwInit())
         return 1;
@@ -78,38 +110,69 @@ int main()
     Mesh cube = makeCube();
     Mesh sphere = makeSphere(32, 16);
 
-    // пока тестовая сцена: вращающийся куб и шар, чтобы проверить освещение
-    while (!glfwWindowShouldClose(window)) {
-        float t = (float)glfwGetTime();
+    const vec3 lightPos(0.0f, -9.0f, 13.0f);
+    const vec3 lightColor(1.0f, 0.97f, 0.9f);
 
+    double lastTime = glfwGetTime();
+
+    while (!glfwWindowShouldClose(window)) {
+        double now = glfwGetTime();
+        float dt = (float)(now - lastTime);
+        lastTime = now;
+        if (dt > 0.05f)
+            dt = 0.05f;  // окно таскали или была пауза в отладчике
+
+        float dir = 0;
+        if (glfwGetKey(window, GLFW_KEY_LEFT) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS)
+            dir -= 1;
+        if (glfwGetKey(window, GLFW_KEY_RIGHT) == GLFW_PRESS || glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS)
+            dir += 1;
+
+        game.update(dt, dir);
+
+        // ---- отрисовка ----
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         float aspect = (fbHeight > 0) ? (float)fbWidth / fbHeight : 1.0f;
-        vec3 eye(0, -8, 5);
-        mat4 view = lookAt(eye, vec3(0, 0, 0), vec3(0, 0, 1));
+        vec3 eye(0, -18.5f, 17);
+        mat4 view = lookAt(eye, vec3(0, -0.8f, 0), vec3(0, 0, 1));
         mat4 proj = perspective(45.0f * PI / 180.0f, aspect, 0.1f, 100.0f);
 
         shader.use();
         shader.set("uView", view);
         shader.set("uProj", proj);
         shader.set("uViewPos", eye);
-        shader.set("uLightPos", vec3(3, -4, 6));
-        shader.set("uLightColor", vec3(1, 1, 1));
-        shader.set("uAmbient", 0.15f);
+        shader.set("uLightPos", lightPos);
+        shader.set("uLightColor", lightColor);
+        shader.set("uAmbient", 0.18f);
         shader.set("uEmission", 0.0f);
         shader.set("uDim", 1.0f);
 
-        shader.set("uModel", translate(vec3(-1.5f, 0, 0)) * rotateZ(t));
-        shader.set("uColor", vec3(0.9f, 0.4f, 0.2f));
-        shader.set("uShininess", 32.0f);
-        shader.set("uSpecular", 0.5f);
-        cube.draw();
+        const float W = field::HALF_W;
+        const float T = field::WALL;
+        const float H = field::TOP - field::BOTTOM;
+        const vec3 wallColor(0.45f, 0.50f, 0.60f);
 
-        shader.set("uModel", translate(vec3(1.5f, 0, 0)) * scale(vec3(1.5f, 1.5f, 1.5f)));
-        shader.set("uColor", vec3(0.3f, 0.6f, 0.9f));
-        shader.set("uShininess", 128.0f);
-        shader.set("uSpecular", 1.0f);
-        sphere.draw();
+        // пол и стенки
+        drawObject(shader, cube, vec3(0, 0, -0.6f), vec3(2 * W + 2 * T, H + 2 * T, 0.2f),
+                   vec3(0.13f, 0.15f, 0.22f), 8.0f, 0.1f);
+        drawObject(shader, cube, vec3(-W - T / 2, 0.25f, 0), vec3(T, H + 0.5f, 1.0f), wallColor, 32.0f);
+        drawObject(shader, cube, vec3(W + T / 2, 0.25f, 0), vec3(T, H + 0.5f, 1.0f), wallColor, 32.0f);
+        drawObject(shader, cube, vec3(0, field::TOP + T / 2, 0), vec3(2 * W + 2 * T, T, 1.0f), wallColor, 32.0f);
+
+        for (const Brick& b : game.bricks) {
+            if (!b.alive)
+                continue;
+            drawObject(shader, cube, b.pos, b.size * 0.95f, ROW_COLORS[b.row % 8], 24.0f, 0.35f);
+        }
+
+        drawObject(shader, cube, game.paddlePos, game.paddleSize, vec3(0.80f, 0.82f, 0.88f), 64.0f, 0.8f);
+
+        // мяч чуть светится сам, чтобы не терялся в тени
+        shader.set("uEmission", 0.25f);
+        float d = game.ballRadius * 2;
+        drawObject(shader, sphere, game.ballPos, vec3(d, d, d), vec3(1.0f, 0.95f, 0.8f), 128.0f, 1.0f);
+        shader.set("uEmission", 0.0f);
 
         glfwSwapBuffers(window);
         glfwPollEvents();
