@@ -42,14 +42,14 @@
 
 ## Сборка
 
-Проект собирается в Visual Studio 2022 через CMake. Нужны:
+Проект собирается в Visual Studio (2022 или новее) через CMake. Нужны:
 
-- Visual Studio 2022 с рабочей нагрузкой «Разработка классических приложений на C++»
-  (в нее входят компилятор MSVC, CMake и Git);
+- Visual Studio 2022 или новее с рабочей нагрузкой «Разработка классических
+  приложений на C++» (в нее входят компилятор MSVC и CMake);
 - видеокарта с поддержкой OpenGL 3.3;
 - библиотека [GLFW](https://www.glfw.org/) 3.3+. Отдельно ставить не нужно:
-  если CMake не найдет ее в системе, он сам скачает исходники с GitHub и соберет
-  вместе с проектом (при первой сборке нужен интернет).
+  если CMake не найдет ее в системе, он сам скачает архив с исходниками с GitHub
+  и соберет вместе с проектом (при первой сборке нужен интернет, git не нужен).
 
 Других зависимостей нет: функции OpenGL загружаются своим кодом (`src/glfuncs.*`),
 glad/glew не используются.
@@ -67,7 +67,7 @@ glad/glew не используются.
 
 ### CMake из командной строки
 
-В «Developer PowerShell for VS 2022» (или в любом терминале, где доступен cmake):
+В «Developer PowerShell for VS» (или в любом терминале, где доступен cmake):
 
 ```powershell
 cmake -S . -B build
@@ -80,7 +80,7 @@ cmake --build build --config Release
 Без CMake проект собирается одной командой компилятора MSVC. Для этого нужна
 готовая сборка GLFW: архив `glfw-3.4.bin.WIN64.zip` с
 [glfw.org/download](https://www.glfw.org/download.html), распакованный в папку `glfw`
-внутри проекта. Команда для «Developer Command Prompt for VS 2022»:
+внутри проекта. Команда для «Developer Command Prompt for VS»:
 
 ```bat
 cl /std:c++17 /O2 /EHsc /utf-8 src\*.cpp /I glfw\include /Fe:arkanoid3d.exe ^

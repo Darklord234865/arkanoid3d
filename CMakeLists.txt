@@ -1,6 +1,11 @@
 cmake_minimum_required(VERSION 3.14)
 project(arkanoid3d LANGUAGES CXX)
 
+# время файлов из скачанного архива = время распаковки (убирает предупреждение CMake)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -18,10 +23,10 @@ if(NOT glfw3_FOUND)
     set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
     set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(glfw
-        GIT_REPOSITORY https://github.com/glfw/glfw.git
-        GIT_TAG 3.4
-        GIT_SHALLOW TRUE)
+    # качаем архивом, а не через git - так git на машине не нужен
+    set(GLFW_URL "https://github.com/glfw/glfw/releases/download/3.4/glfw-3.4.zip"
+        CACHE STRING "URL of GLFW source archive")
+    FetchContent_Declare(glfw URL ${GLFW_URL})
     FetchContent_MakeAvailable(glfw)
 endif()
 
