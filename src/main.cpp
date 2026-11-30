@@ -49,6 +49,7 @@ static void onKey(GLFWwindow* window, int key, int, int action, int)
 
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
+    case GLFW_KEY_SPACE:  game.launch(); break;
     case GLFW_KEY_R:      game.reset(); break;
     }
 }

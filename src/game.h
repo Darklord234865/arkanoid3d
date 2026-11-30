@@ -24,6 +24,7 @@ public:
 
     void reset();
     void update(float dt, float paddleDir);  // paddleDir: -1 влево, 1 вправо, 0 стоим
+    void launch();
 
     // все, что нужно для отрисовки
     std::vector<Brick> bricks;
@@ -35,4 +36,12 @@ public:
 private:
     void buildLevel();
     void putBallOnPaddle();
+    void physicsStep(float dt);
+    void bounceFromPaddle();
+    void keepAngle();
+
+    bool playing = false;
+    vec3 ballVel;
+    float ballSpeed = 0;
+    float accumulator = 0;
 };
