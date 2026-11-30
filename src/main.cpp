@@ -16,6 +16,7 @@
 
 static int fbWidth = 1280;
 static int fbHeight = 800;
+static bool topView = false;
 static Game game;
 
 // цвета рядов кирпичей сверху вниз
@@ -50,8 +51,26 @@ static void onKey(GLFWwindow* window, int key, int, int action, int)
     switch (key) {
     case GLFW_KEY_ESCAPE: glfwSetWindowShouldClose(window, GLFW_TRUE); break;
     case GLFW_KEY_SPACE:  game.launch(); break;
-    case GLFW_KEY_R:      game.reset(); break;
+    case GLFW_KEY_P:      game.togglePause(); break;
+    case GLFW_KEY_R:      game.newGame(); break;
+    case GLFW_KEY_C:      topView = !topView; break;
     }
+}
+
+static void updateTitle(GLFWwindow* window)
+{
+    const char* status = "";
+    switch (game.state) {
+    case State::Ready:    status = "  [Пробел - запуск]"; break;
+    case State::Paused:   status = "  [ПАУЗА]"; break;
+    case State::GameOver: status = "  [ИГРА ОКОНЧЕНА - R или Пробел]"; break;
+    default: break;
+    }
+
+    char title[256];
+    snprintf(title, sizeof(title), "Арканоид 3D | Уровень %d | Очки: %d | Жизни: %d%s",
+             game.level, game.score, game.lives, status);
+    glfwSetWindowTitle(window, title);
 }
 
 static void drawObject(const Shader& sh, const Mesh& mesh, vec3 pos, vec3 size,
@@ -131,12 +150,24 @@ int main()
 
         game.update(dt, dir);
 
+        if (game.hudDirty) {
+            updateTitle(window);
+            game.hudDirty = false;
+        }
+
         // ---- отрисовка ----
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         float aspect = (fbHeight > 0) ? (float)fbWidth / fbHeight : 1.0f;
-        vec3 eye(0, -18.5f, 17);
-        mat4 view = lookAt(eye, vec3(0, -0.8f, 0), vec3(0, 0, 1));
+        vec3 eye, up;
+        if (topView) {
+            eye = vec3(0, -0.8f, 29);
+            up = vec3(0, 1, 0);
+        } else {
+            eye = vec3(0, -18.5f, 17);
+            up = vec3(0, 0, 1);
+        }
+        mat4 view = lookAt(eye, vec3(0, -0.8f, 0), up);
         mat4 proj = perspective(45.0f * PI / 180.0f, aspect, 0.1f, 100.0f);
 
         shader.use();
@@ -147,7 +178,9 @@ int main()
         shader.set("uLightColor", lightColor);
         shader.set("uAmbient", 0.18f);
         shader.set("uEmission", 0.0f);
-        shader.set("uDim", 1.0f);
+
+        bool dimmed = game.state == State::Paused || game.state == State::GameOver;
+        shader.set("uDim", dimmed ? 0.35f : 1.0f);
 
         const float W = field::HALF_W;
         const float T = field::WALL;
@@ -161,10 +194,16 @@ int main()
         drawObject(shader, cube, vec3(W + T / 2, 0.25f, 0), vec3(T, H + 0.5f, 1.0f), wallColor, 32.0f);
         drawObject(shader, cube, vec3(0, field::TOP + T / 2, 0), vec3(2 * W + 2 * T, T, 1.0f), wallColor, 32.0f);
 
+        // кирпичи; прочные (2 удара) блестят сильнее
         for (const Brick& b : game.bricks) {
             if (!b.alive)
                 continue;
-            drawObject(shader, cube, b.pos, b.size * 0.95f, ROW_COLORS[b.row % 8], 24.0f, 0.35f);
+            vec3 color = ROW_COLORS[b.row % 8];
+            if (b.maxHp > 1 && b.hp == 1)
+                color = color * 0.55f;  // треснувший
+            float shin = (b.maxHp > 1 && b.hp > 1) ? 96.0f : 24.0f;
+            float spec = (b.maxHp > 1 && b.hp > 1) ? 0.9f : 0.35f;
+            drawObject(shader, cube, b.pos, b.size * 0.95f, color, shin, spec);
         }
 
         drawObject(shader, cube, game.paddlePos, game.paddleSize, vec3(0.80f, 0.82f, 0.88f), 64.0f, 0.8f);
@@ -174,6 +213,12 @@ int main()
         float d = game.ballRadius * 2;
         drawObject(shader, sphere, game.ballPos, vec3(d, d, d), vec3(1.0f, 0.95f, 0.8f), 128.0f, 1.0f);
         shader.set("uEmission", 0.0f);
+
+        // оставшиеся жизни - маленькие шарики под полем
+        for (int i = 0; i < game.lives; i++) {
+            vec3 p(-W + 0.4f + i * 0.7f, field::BOTTOM - 0.9f, 0);
+            drawObject(shader, sphere, p, vec3(0.45f, 0.45f, 0.45f), vec3(0.9f, 0.3f, 0.3f), 64.0f);
+        }
 
         glfwSwapBuffers(window);
         glfwPollEvents();

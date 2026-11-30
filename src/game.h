@@ -15,16 +15,26 @@ struct Brick {
     vec3 pos;   // центр
     vec3 size;
     int row;
+    int hp;     // сколько ударов осталось
+    int maxHp;
     bool alive;
+};
+
+enum class State {
+    Ready,    // мяч лежит на платформе, ждем пробел
+    Playing,
+    Paused,
+    GameOver,
 };
 
 class Game {
 public:
     Game();
 
-    void reset();
+    void newGame();
     void update(float dt, float paddleDir);  // paddleDir: -1 влево, 1 вправо, 0 стоим
     void launch();
+    void togglePause();
 
     // все, что нужно для отрисовки
     std::vector<Brick> bricks;
@@ -33,6 +43,13 @@ public:
     vec3 ballPos;
     float ballRadius;
 
+    int score = 0;
+    int lives = 0;
+    int level = 1;
+    State state = State::Ready;
+
+    bool hudDirty = true;  // поменялись очки/жизни - надо обновить заголовок окна
+
 private:
     void buildLevel();
     void putBallOnPaddle();
@@ -40,7 +57,6 @@ private:
     void bounceFromPaddle();
     void keepAngle();
 
-    bool playing = false;
     vec3 ballVel;
     float ballSpeed = 0;
     float accumulator = 0;

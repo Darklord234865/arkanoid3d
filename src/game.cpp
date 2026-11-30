@@ -11,7 +11,6 @@ const float PADDLE_SPEED = 15.0f;
 const float MAX_BALL_SPEED = 17.0f;
 const float MAX_BOUNCE_ANGLE = 60.0f * PI / 180.0f;
 const int COLS = 10;
-const int ROWS = 5;
 
 // Столкновение круга (мяч в плоскости XY) с прямоугольником.
 // Если пересекаются - выталкиваем мяч наружу и возвращаем нормаль поверхности.
@@ -61,11 +60,14 @@ Game::Game()
 {
     paddleSize = vec3(2.8f, 0.4f, 0.8f);
     ballRadius = 0.3f;
-    reset();
+    newGame();
 }
 
-void Game::reset()
+void Game::newGame()
 {
+    score = 0;
+    lives = 3;
+    level = 1;
     buildLevel();
 }
 
@@ -73,26 +75,39 @@ void Game::buildLevel()
 {
     bricks.clear();
 
+    int rows = 5 + std::min(level - 1, 3);
+    int strongRows = (level >= 3) ? 2 : 1;
+
     const vec3 size(1.4f, 0.55f, 0.8f);
     const float stepX = 1.5f, stepY = 0.75f;
     const float startX = -stepX * (COLS - 1) / 2;
     const float startY = 8.6f;
 
-    for (int row = 0; row < ROWS; row++) {
+    for (int row = 0; row < rows; row++) {
         for (int col = 0; col < COLS; col++) {
+            // три вида раскладки, чередуются по уровням
+            int pattern = (level - 1) % 3;
+            if (pattern == 1 && (row + col) % 4 == 0)
+                continue;
+            if (pattern == 2 && std::fabs(col - 4.5f) > row + 0.6f)
+                continue;
+
             Brick b;
             b.pos = vec3(startX + col * stepX, startY - row * stepY, 0);
             b.size = size;
             b.row = row;
+            b.maxHp = (row < strongRows) ? 2 : 1;
+            b.hp = b.maxHp;
             b.alive = true;
             bricks.push_back(b);
         }
     }
 
     paddlePos = vec3(0, -8.6f, 0);
-    ballSpeed = 9.0f;
-    playing = false;
+    ballSpeed = std::min(9.0f + 0.7f * (level - 1), MAX_BALL_SPEED);
+    state = State::Ready;
     putBallOnPaddle();
+    hudDirty = true;
 }
 
 void Game::putBallOnPaddle()
@@ -104,27 +119,44 @@ void Game::putBallOnPaddle()
 
 void Game::launch()
 {
-    if (playing)
+    if (state == State::GameOver) {
+        newGame();
+        return;
+    }
+    if (state != State::Ready)
         return;
 
     // небольшой случайный наклон, чтобы мяч не летал строго вертикально
     float a = ((std::rand() % 41) - 20) * PI / 180.0f;
     ballVel = vec3(std::sin(a), std::cos(a), 0) * ballSpeed;
-    playing = true;
+    state = State::Playing;
+    hudDirty = true;
+}
+
+void Game::togglePause()
+{
+    if (state == State::Playing)
+        state = State::Paused;
+    else if (state == State::Paused)
+        state = State::Playing;
+    hudDirty = true;
 }
 
 void Game::update(float dt, float paddleDir)
 {
+    if (state == State::Paused || state == State::GameOver)
+        return;
+
     float limit = field::HALF_W - paddleSize.x / 2;
     paddlePos.x = std::clamp(paddlePos.x + paddleDir * PADDLE_SPEED * dt, -limit, limit);
 
-    if (!playing) {
+    if (state == State::Ready) {
         putBallOnPaddle();
         return;
     }
 
     accumulator += dt;
-    while (accumulator >= STEP && playing) {
+    while (accumulator >= STEP && state == State::Playing) {
         physicsStep(STEP);
         accumulator -= STEP;
     }
@@ -149,8 +181,15 @@ void Game::physicsStep(float dt)
             continue;
 
         reflect(ballVel, n);
-        b.alive = false;
+        b.hp--;
+        if (b.hp <= 0) {
+            b.alive = false;
+            score += 10 * b.maxHp + 5 * (8 - b.row);
+        } else {
+            score += 5;
+        }
         ballSpeed = std::min(ballSpeed * 1.015f, MAX_BALL_SPEED);
+        hudDirty = true;
         break;
     }
 
@@ -172,15 +211,23 @@ void Game::physicsStep(float dt)
 
     // мяч улетел вниз
     if (ballPos.y < field::BOTTOM) {
-        playing = false;
-        putBallOnPaddle();
+        lives--;
+        hudDirty = true;
+        if (lives <= 0) {
+            state = State::GameOver;
+        } else {
+            state = State::Ready;
+            putBallOnPaddle();
+        }
         return;
     }
 
     bool anyLeft = std::any_of(bricks.begin(), bricks.end(),
                                [](const Brick& b) { return b.alive; });
-    if (!anyLeft)
-        buildLevel();  // все разбили - начинаем заново
+    if (!anyLeft) {
+        level++;
+        buildLevel();
+    }
 }
 
 void Game::bounceFromPaddle()
