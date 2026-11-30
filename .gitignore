@@ -1,0 +1,10 @@
+build/
+build-*/
+arkanoid3d
+arkanoid3d.exe
+*.o
+*.d
+.vscode/
+.vs/
+.idea/
+CMakeUserPresets.json
