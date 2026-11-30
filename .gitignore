@@ -9,3 +9,4 @@ arkanoid3d.exe
 .vs/
 .idea/
 CMakeUserPresets.json
+glfw/

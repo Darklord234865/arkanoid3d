@@ -42,74 +42,59 @@
 
 ## Сборка
 
-Нужны компилятор с поддержкой C++17 (gcc, clang или MSVC), видеокарта с OpenGL 3.3
-и библиотека [GLFW](https://www.glfw.org/) 3.3+. Больше зависимостей нет: функции
-OpenGL загружаются своим кодом (`src/glfuncs.*`), glad/glew не используются.
+Проект собирается в Visual Studio 2022 через CMake. Нужны:
 
-### Установка GLFW
+- Visual Studio 2022 с рабочей нагрузкой «Разработка классических приложений на C++»
+  (в нее входят компилятор MSVC, CMake и Git);
+- видеокарта с поддержкой OpenGL 3.3;
+- библиотека [GLFW](https://www.glfw.org/) 3.3+. Отдельно ставить не нужно:
+  если CMake не найдет ее в системе, он сам скачает исходники с GitHub и соберет
+  вместе с проектом (при первой сборке нужен интернет).
 
-```bash
-# Ubuntu / Debian
-sudo apt install build-essential libglfw3-dev
+Других зависимостей нет: функции OpenGL загружаются своим кодом (`src/glfuncs.*`),
+glad/glew не используются.
 
-# Fedora
-sudo dnf install gcc-c++ glfw-devel
+### В Visual Studio
 
-# Arch
-sudo pacman -S base-devel glfw
+1. Файл → Открыть → Папка, выбрать папку проекта. Путь лучше без русских букв
+   и пробелов.
+2. Подождать, пока в окне «Вывод» появится «Создание CMake завершено».
+3. В списке запуска на панели инструментов выбрать `arkanoid3d.exe`.
+4. Ctrl+F5 - собрать и запустить.
 
-# macOS (Homebrew)
-brew install glfw
+Конфигурацию можно переключить с `x64-Debug` на `x64-Release`, исполняемый файл
+будет лежать в `out\build\x64-Release\`.
 
-# Windows, MSYS2 (терминал UCRT64)
-pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-glfw make
+### CMake из командной строки
+
+В «Developer PowerShell for VS 2022» (или в любом терминале, где доступен cmake):
+
+```powershell
+cmake -S . -B build
+cmake --build build --config Release
+.\build\Release\arkanoid3d.exe
 ```
 
-Если собирать через CMake, ставить GLFW не обязательно - CMake сам скачает
-и соберет его, если не найдет в системе (нужен интернет и git).
+### Компилятором напрямую
 
-### Командной строкой
+Без CMake проект собирается одной командой компилятора MSVC. Для этого нужна
+готовая сборка GLFW: архив `glfw-3.4.bin.WIN64.zip` с
+[glfw.org/download](https://www.glfw.org/download.html), распакованный в папку `glfw`
+внутри проекта. Команда для «Developer Command Prompt for VS 2022»:
 
-```bash
-g++ -std=c++17 -O2 src/*.cpp -o arkanoid3d -lglfw
-# или
-clang++ -std=c++17 -O2 src/*.cpp -o arkanoid3d -lglfw
-./arkanoid3d
+```bat
+cl /std:c++17 /O2 /EHsc /utf-8 src\*.cpp /I glfw\include /Fe:arkanoid3d.exe ^
+   /link glfw\lib-vc2022\glfw3.lib user32.lib gdi32.lib shell32.lib
 ```
 
-На Windows (MSYS2):
+### Linux
+
+Для Linux есть `Makefile`:
 
 ```bash
-g++ -std=c++17 -O2 src/*.cpp -o arkanoid3d.exe -lglfw3
+sudo apt install build-essential libglfw3-dev pkg-config
+make && ./arkanoid3d
 ```
-
-На macOS с Homebrew может понадобиться указать пути:
-
-```bash
-clang++ -std=c++17 -O2 src/*.cpp -o arkanoid3d -I$(brew --prefix)/include -L$(brew --prefix)/lib -lglfw
-```
-
-### make
-
-```bash
-make            # собирает g++
-make CXX=clang++
-make run
-make clean
-```
-
-Makefile ищет GLFW через `pkg-config`, объектные файлы складывает в `build/`.
-
-### CMake
-
-```bash
-cmake -S . -B build-cmake
-cmake --build build-cmake
-./build-cmake/arkanoid3d
-```
-
-В Visual Studio можно просто открыть папку проекта (File → Open → Folder),
-она подхватит `CMakeLists.txt`.
 
 ## Как устроено
 
